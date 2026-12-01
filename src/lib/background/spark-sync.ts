@@ -13,6 +13,7 @@
  */
 
 import type { ApiResult } from './types.js'
+import { fetchUserInfo } from '../auth.js'
 import {
   parseDrawResult,
   parsePointsReading,
@@ -62,6 +63,8 @@ export interface SparkSyncDependencies {
   post: (endpoint: string, body: unknown) => Promise<ApiResult>
   get: <T>(key: string) => Promise<T | undefined>
   set: (values: Record<string, unknown>) => Promise<void>
+  /** The player's spark capture setting; nothing is queued while it's off */
+  enabled: () => Promise<boolean>
 }
 
 export function createSparkSync(deps: SparkSyncDependencies) {
@@ -161,6 +164,7 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     data: unknown,
     timestamp: number
   ): Promise<boolean> {
+    if (!(await deps.enabled())) return false
     const observedAt = new Date(timestamp).toISOString()
     if (dataType === 'gacha_result') {
       const draw = parseDrawResult(data)
@@ -186,11 +190,53 @@ export function createSparkSync(deps: SparkSyncDependencies) {
   return { record, flush }
 }
 
+/** How often the background re-reads the setting, which the site can change */
+const SETTING_CHECK_MS = 10 * 60 * 1000
+let settingCheckedAt = 0
+
+/**
+ * The account's spark capture setting. Kept with the sign-in; read again from
+ * the account now and then, so turning it on or off on the site reaches a
+ * background that never opened the side panel. Signed out, nothing is kept.
+ */
+async function sparkCaptureEnabled(): Promise<boolean> {
+  const { gbAuth } = await chrome.storage.local.get('gbAuth')
+  const auth = gbAuth as
+    | { access_token?: string; sparkCapture?: boolean }
+    | undefined
+  if (!auth?.access_token) return false
+  if (Date.now() - settingCheckedAt < SETTING_CHECK_MS) {
+    return auth.sparkCapture === true
+  }
+
+  settingCheckedAt = Date.now()
+  try {
+    const info = (await fetchUserInfo(auth.access_token)) as {
+      spark_capture?: boolean
+    } | null
+    if (typeof info?.spark_capture !== 'boolean')
+      return auth.sparkCapture === true
+    if (info.spark_capture !== auth.sparkCapture) {
+      // Read again: the side panel may have written the sign-in meanwhile
+      const latest = (await chrome.storage.local.get('gbAuth')).gbAuth
+      if (latest) {
+        await chrome.storage.local.set({
+          gbAuth: { ...latest, sparkCapture: info.spark_capture }
+        })
+      }
+    }
+    return info.spark_capture
+  } catch {
+    return auth.sparkCapture === true
+  }
+}
+
 export function createDefaultSparkSync(post: SparkSyncDependencies['post']) {
   return createSparkSync({
     post,
     get: async <T>(key: string) =>
       (await chrome.storage.local.get(key))[key] as T | undefined,
-    set: (values) => chrome.storage.local.set(values)
+    set: (values) => chrome.storage.local.set(values),
+    enabled: sparkCaptureEnabled
   })
 }

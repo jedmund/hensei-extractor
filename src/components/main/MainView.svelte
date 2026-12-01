@@ -161,6 +161,7 @@
           language?: string
           role?: number
           simple_portraits?: boolean
+          spark_capture?: boolean
           default_import_visibility?: number
           theme?: string
           has_crew?: boolean
@@ -176,6 +177,7 @@
           language: userInfo.language || app.auth.language,
           role: userInfo.role ?? app.auth.role,
           simplePortraits: userInfo.simple_portraits || false,
+          sparkCapture: userInfo.spark_capture ?? false,
           defaultImportVisibility:
             userInfo.default_import_visibility ??
             app.auth.defaultImportVisibility,

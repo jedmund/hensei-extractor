@@ -120,10 +120,10 @@ export async function fetchUserInfo(accessToken: string): Promise<unknown> {
   return authenticatedFetch('/users/me', accessToken)
 }
 
-/** Saves account settings that the extension changes (language, theme). */
+/** Saves account settings that the extension changes (language, theme, spark capture). */
 export async function updateUserSettings(
   accessToken: string,
-  settings: { language?: string; theme?: string }
+  settings: { language?: string; theme?: string; spark_capture?: boolean }
 ): Promise<unknown> {
   return authenticatedFetch('/users/me', accessToken, {
     method: 'PUT',

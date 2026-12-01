@@ -15,7 +15,7 @@ const fixture = (name: string): unknown =>
     )
   )
 
-function setup(results: ApiResult[] = []) {
+function setup(results: ApiResult[] = [], enabled = true) {
   const store: Record<string, unknown> = {}
   const post = vi.fn(
     async (_endpoint: string, _body: unknown): Promise<ApiResult> =>
@@ -24,7 +24,8 @@ function setup(results: ApiResult[] = []) {
   const sync = createSparkSync({
     post,
     get: async <T>(key: string) => store[key] as T | undefined,
-    set: async (values) => void Object.assign(store, values)
+    set: async (values) => void Object.assign(store, values),
+    enabled: async () => enabled
   })
   return { sync, post, store }
 }
@@ -121,6 +122,18 @@ describe('spark sync', () => {
     ).resolves.toBe(false)
 
     expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('queues nothing while the player has spark capture off', async () => {
+    const { sync, post, store } = setup([], false)
+
+    await expect(
+      sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+    ).resolves.toBe(false)
+    await sync.flush()
+
+    expect(store[SPARK_OUTBOX_KEY]).toBeUndefined()
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('ignores responses that are not draws or spark points', async () => {

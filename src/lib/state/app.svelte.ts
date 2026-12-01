@@ -19,6 +19,8 @@ export interface AuthData {
   theme?: string
   hasCrew?: boolean
   simplePortraits?: boolean
+  /** Build sparks from the player's draws (the account's spark_capture) */
+  sparkCapture?: boolean
   user?: {
     username?: string
   }
