@@ -1,0 +1,196 @@
+/**
+ * Sends the draws and spark points the extension reads to the player's
+ * account (GBF-329), where they build one spark per spark window.
+ *
+ * Everything goes through an outbox in chrome.storage.local, sent in order:
+ * a draw read while signed out, offline or with the API down waits there and
+ * goes out on the next capture, sign-in or start of the service worker. The
+ * API counts a draw once, so sending one twice is harmless. A draw the API
+ * rejects as invalid is dropped rather than retried forever.
+ *
+ * Only parsed fields are kept, never the request URL (it carries the
+ * player's uid) or the raw response.
+ */
+
+import type { ApiResult } from './types.js'
+import {
+  parseDrawResult,
+  parsePointsReading,
+  windowKey,
+  type SparkDraw,
+  type SparkPointsReading
+} from '../spark/parse.js'
+
+export const SPARK_OUTBOX_KEY = 'sparkOutbox'
+/** The spark the API last returned, for the side panel */
+export const SPARK_CURRENT_KEY = 'sparkCurrent'
+/** Spark points last seen per window, so an unchanged page sends nothing */
+const LAST_POINTS_KEY = 'sparkLastPoints'
+
+/** Kept small: a long offline stretch is a few hundred draws at most */
+const MAX_OUTBOX = 500
+const MAX_WINDOWS = 10
+
+export type SparkOutgoing =
+  | { kind: 'draw'; draw: SparkDraw; observedAt: string }
+  | { kind: 'points'; reading: SparkPointsReading; observedAt: string }
+
+export interface SparkCurrent {
+  windowKey: string
+  spark: Record<string, unknown>
+  updatedAt: number
+}
+
+/** Errors worth trying again later; anything else drops the entry */
+const RETRYABLE = new Set([
+  'not_logged_in',
+  'invalid_token',
+  'request_failed',
+  'server_error',
+  'rate_limited',
+  'request_timeout'
+])
+
+/** The data types whose responses feed a spark (intercept-routes.ts) */
+export const SPARK_DATA_TYPES = new Set([
+  'gacha_result',
+  'gacha_list',
+  'gacha_classic_top'
+])
+
+export interface SparkSyncDependencies {
+  post: (endpoint: string, body: unknown) => Promise<ApiResult>
+  get: <T>(key: string) => Promise<T | undefined>
+  set: (values: Record<string, unknown>) => Promise<void>
+}
+
+export function createSparkSync(deps: SparkSyncDependencies) {
+  let flushing: Promise<void> | null = null
+
+  async function outbox(): Promise<SparkOutgoing[]> {
+    return (await deps.get<SparkOutgoing[]>(SPARK_OUTBOX_KEY)) ?? []
+  }
+
+  async function lastPoints(): Promise<Record<string, number>> {
+    return (await deps.get<Record<string, number>>(LAST_POINTS_KEY)) ?? {}
+  }
+
+  async function rememberPoints(key: string, points: number): Promise<void> {
+    const seen = await lastPoints()
+    delete seen[key]
+    const entries = [...Object.entries(seen), [key, points] as const].slice(
+      -MAX_WINDOWS
+    )
+    await deps.set({ [LAST_POINTS_KEY]: Object.fromEntries(entries) })
+  }
+
+  async function enqueue(entry: SparkOutgoing): Promise<void> {
+    const queued = [...(await outbox()), entry].slice(-MAX_OUTBOX)
+    await deps.set({ [SPARK_OUTBOX_KEY]: queued })
+  }
+
+  function request(entry: SparkOutgoing): [string, unknown] {
+    if (entry.kind === 'draw') {
+      const { window, points, count, items } = entry.draw
+      return [
+        '/sparks/draws',
+        {
+          window,
+          draw: { points, count, items, observed_at: entry.observedAt }
+        }
+      ]
+    }
+    const { window, points } = entry.reading
+    return [
+      '/sparks/points',
+      { window, points: { points, observed_at: entry.observedAt } }
+    ]
+  }
+
+  function windowOf(entry: SparkOutgoing) {
+    return entry.kind === 'draw' ? entry.draw.window : entry.reading.window
+  }
+
+  async function sendAll(): Promise<void> {
+    for (;;) {
+      const queued = await outbox()
+      const entry = queued[0]
+      if (!entry) return
+
+      const [endpoint, body] = request(entry)
+      const result = await deps.post(endpoint, body)
+      if (result.error && RETRYABLE.has(result.error)) return
+
+      // Sent, or rejected for good; either way it leaves the outbox. Read it
+      // again first: a capture may have been added meanwhile.
+      const rest = (await outbox()).slice(1)
+      await deps.set({ [SPARK_OUTBOX_KEY]: rest })
+
+      const spark = result.error
+        ? null
+        : (result.data?.spark as Record<string, unknown> | null | undefined)
+      if (spark) {
+        const current: SparkCurrent = {
+          windowKey: windowKey(windowOf(entry)),
+          spark,
+          updatedAt: Date.now()
+        }
+        await deps.set({ [SPARK_CURRENT_KEY]: current })
+      }
+    }
+  }
+
+  /** Sends what's waiting; one send runs at a time */
+  function flush(): Promise<void> {
+    flushing ??= sendAll()
+      .catch((error: unknown) =>
+        console.error('[Spark] Sending failed:', error)
+      )
+      .finally(() => {
+        flushing = null
+      })
+    return flushing
+  }
+
+  /**
+   * Reads a captured gacha response and queues what it says. True when
+   * something was queued.
+   */
+  async function record(
+    dataType: string,
+    data: unknown,
+    timestamp: number
+  ): Promise<boolean> {
+    const observedAt = new Date(timestamp).toISOString()
+    if (dataType === 'gacha_result') {
+      const draw = parseDrawResult(data)
+      if (!draw) return false
+      await rememberPoints(windowKey(draw.window), draw.points)
+      await enqueue({ kind: 'draw', draw, observedAt })
+    } else {
+      const reading = parsePointsReading(
+        data,
+        dataType === 'gacha_classic_top' ? 'classic' : 'legend'
+      )
+      if (!reading) return false
+      const key = windowKey(reading.window)
+      // The page shows the same points on every visit; only a change is news
+      if ((await lastPoints())[key] === reading.points) return false
+      await rememberPoints(key, reading.points)
+      await enqueue({ kind: 'points', reading, observedAt })
+    }
+    void flush()
+    return true
+  }
+
+  return { record, flush }
+}
+
+export function createDefaultSparkSync(post: SparkSyncDependencies['post']) {
+  return createSparkSync({
+    post,
+    get: async <T>(key: string) =>
+      (await chrome.storage.local.get(key))[key] as T | undefined,
+    set: (values) => chrome.storage.local.set(values)
+  })
+}

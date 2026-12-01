@@ -17,6 +17,8 @@ import {
   SOLOMONIS_DECK
 } from '../solomonis/routes.js'
 import type { PageData } from './types.js'
+import { createDefaultSparkSync, SPARK_DATA_TYPES } from './spark-sync.js'
+import { authenticatedPost } from './api-client.js'
 
 export interface CaptureDependencies {
   cacheParty: typeof cacheParty
@@ -30,6 +32,12 @@ export interface CaptureDependencies {
   cacheWonders: typeof cacheWonders
   cacheSolomonisReport: typeof cacheSolomonisReport
   cacheSolomonisDeck: typeof cacheSolomonisDeck
+  /** Queues a gacha draw or spark points for the player's spark */
+  recordSpark: (
+    dataType: string,
+    data: unknown,
+    timestamp: number
+  ) => Promise<boolean>
   notifyCaptured: (message: Record<string, unknown>) => Promise<unknown>
 }
 
@@ -128,6 +136,11 @@ export function createCaptureHandler(dependencies: CaptureDependencies) {
       } else if (dataType === 'wonders') {
         // Only the body is kept; the URL (with the player's uid) isn't.
         cached = await dependencies.cacheWonders(data, timestamp)
+      } else if (SPARK_DATA_TYPES.has(dataType)) {
+        // Only the parsed draw or points are kept; the URL (with the
+        // player's uid) isn't.
+        cached = await dependencies.recordSpark(dataType, data, timestamp)
+        actualDataType = 'spark'
       } else if (dataType === SOLOMONIS_DECK) {
         // Cached by the deck's priority from the body; the URL (with the
         // player's uid in its query) isn't passed on or kept.
@@ -172,6 +185,9 @@ export function createCaptureHandler(dependencies: CaptureDependencies) {
   }
 }
 
+/** Sends captured draws; shared so the background can flush it on start */
+export const sparkSync = createDefaultSparkSync(authenticatedPost)
+
 export function createDefaultCaptureHandler() {
   return createCaptureHandler({
     cacheParty,
@@ -185,6 +201,7 @@ export function createDefaultCaptureHandler() {
     cacheWonders,
     cacheSolomonisReport,
     cacheSolomonisDeck,
+    recordSpark: sparkSync.record,
     notifyCaptured: (message) => chrome.runtime.sendMessage(message)
   })
 }

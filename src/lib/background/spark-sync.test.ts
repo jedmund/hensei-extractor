@@ -1,0 +1,133 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  createSparkSync,
+  SPARK_CURRENT_KEY,
+  SPARK_OUTBOX_KEY
+} from './spark-sync.js'
+import type { ApiResult } from './types.js'
+
+const fixture = (name: string): unknown =>
+  JSON.parse(
+    readFileSync(
+      new URL(`../spark/__fixtures__/${name}`, import.meta.url),
+      'utf8'
+    )
+  )
+
+function setup(results: ApiResult[] = []) {
+  const store: Record<string, unknown> = {}
+  const post = vi.fn(
+    async (_endpoint: string, _body: unknown): Promise<ApiResult> =>
+      results.shift() ?? { data: { spark: { id: 'spark-1', draws: 10 } } }
+  )
+  const sync = createSparkSync({
+    post,
+    get: async <T>(key: string) => store[key] as T | undefined,
+    set: async (values) => void Object.assign(store, values)
+  })
+  return { sync, post, store }
+}
+
+const TIME = Date.parse('2026-12-01T21:17:47Z')
+
+describe('spark sync', () => {
+  it('sends a draw and keeps the spark the API returns', async () => {
+    const { sync, post, store } = setup()
+
+    await expect(
+      sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+    ).resolves.toBe(true)
+    await sync.flush()
+
+    expect(post).toHaveBeenCalledWith('/sparks/draws', {
+      window: {
+        gacha: 'legend',
+        starts: '2026/11/30 12:00',
+        ends: '2026/12/3 18:59'
+      },
+      draw: expect.objectContaining({
+        points: 10,
+        count: 10,
+        observed_at: '2026-12-01T21:17:47.000Z'
+      })
+    })
+    expect(store[SPARK_OUTBOX_KEY]).toEqual([])
+    expect(store[SPARK_CURRENT_KEY]).toMatchObject({ spark: { id: 'spark-1' } })
+  })
+
+  it('keeps draws while signed out or offline, and sends them in order later', async () => {
+    const { sync, post, store } = setup([{ error: 'not_logged_in' }])
+
+    await sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+    await sync.flush()
+    expect(store[SPARK_OUTBOX_KEY]).toHaveLength(1)
+
+    await sync.record(
+      'gacha_result',
+      fixture('result-legend-ticket.json'),
+      TIME + 1000
+    )
+    await sync.flush()
+
+    const points = post.mock.calls.map(
+      ([, body]) => (body as { draw: { points: number } }).draw.points
+    )
+    expect(points).toEqual([10, 10, 11])
+    expect(store[SPARK_OUTBOX_KEY]).toEqual([])
+  })
+
+  it('drops a draw the API rejects instead of retrying it forever', async () => {
+    const { sync, store } = setup([{ error: 'invalid_data' }])
+
+    await sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+    await sync.flush()
+
+    expect(store[SPARK_OUTBOX_KEY]).toEqual([])
+  })
+
+  it('sends gacha page points only when they change', async () => {
+    const { sync, post } = setup()
+
+    await sync.record('gacha_list', fixture('gacha-list.json'), TIME)
+    await sync.flush()
+    await expect(
+      sync.record('gacha_list', fixture('gacha-list.json'), TIME + 1000)
+    ).resolves.toBe(false)
+    await sync.flush()
+
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('/sparks/points', {
+      window: {
+        gacha: 'legend',
+        starts: '2026/11/30 12:00',
+        ends: '2026/12/3 18:59'
+      },
+      points: { points: 11, observed_at: '2026-12-01T21:17:47.000Z' }
+    })
+  })
+
+  it('takes the points after a draw as seen, so the page that follows sends nothing', async () => {
+    const { sync, post } = setup()
+
+    await sync.record(
+      'gacha_result',
+      fixture('result-legend-ticket.json'),
+      TIME
+    )
+    await sync.flush()
+    await expect(
+      sync.record('gacha_list', fixture('gacha-list.json'), TIME + 1000)
+    ).resolves.toBe(false)
+
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores responses that are not draws or spark points', async () => {
+    const { sync, post } = setup()
+    await expect(
+      sync.record('gacha_result', { error: 'x' }, TIME)
+    ).resolves.toBe(false)
+    expect(post).not.toHaveBeenCalled()
+  })
+})

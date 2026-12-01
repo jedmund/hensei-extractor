@@ -5,6 +5,7 @@
   import Button from '../shared/Button.svelte'
   import EmptyState from '../shared/EmptyState.svelte'
   import CacheItemRow from './CacheItemRow.svelte'
+  import SparkRow from './SparkRow.svelte'
 
   const collectionTypes = $derived.by(() => {
     const staticTypes = (TAB_DATA_TYPES.collection || []).filter(
@@ -41,6 +42,7 @@
   id="collectionPanel"
 >
   <div class="cache-items" id="collectionItems">
+    <SparkRow />
     {#if collectionTypes.length === 0}
       <EmptyState message={m.empty_collection()}>
         {#snippet actions()}

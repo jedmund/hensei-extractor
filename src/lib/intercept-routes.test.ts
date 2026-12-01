@@ -44,6 +44,14 @@ const ROUTES: ReadonlyArray<readonly [dataType: string, path: string]> = [
   ['collection_summon', '/rest/summon/list/1/0'],
   ['collection_artifact', '/rest/artifact/list/1/0'],
   ['wonders', '/item/memorial_list/1'],
+  ['gacha_result', '/gacha/result//legend/212210'],
+  ['gacha_result', '/gacha/result//legend/212211/20011'],
+  ['gacha_result', '/gacha/result//classic/502040'],
+  ['gacha_list', '/gacha/list'],
+  [
+    'gacha_classic_top',
+    '/rest/gacha/classic/toppage_data_by_classic_series_id/502041'
+  ],
   ['list_npc', '/npc/list/2/0'],
   ['list_weapon', '/weapon/list/2/0'],
   ['list_summon', '/summon/list/2/0'],
@@ -189,6 +197,10 @@ describe('shouldIntercept', () => {
   it('ignores GBF pages that are not captured', () => {
     expect(shouldIntercept(gbf('/quest/content/index'))).toBe(false)
     expect(shouldIntercept(gbf('/rest/sound/mypage_voice'))).toBe(false)
+    // A draw's art, not its result
+    expect(shouldIntercept(gbf('/gacha/content/result/legend/212210'))).toBe(
+      false
+    )
     expect(shouldIntercept('https://game.granbluefantasy.jp/')).toBe(false)
   })
 

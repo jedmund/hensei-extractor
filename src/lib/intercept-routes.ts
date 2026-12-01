@@ -70,7 +70,11 @@ export const INTERCEPT_PATTERNS = [
   SOLOMONIS_REPORT_BOOK_PATTERN,
   SOLOMONIS_REPORT_BOOK_REST_PATTERN,
   // Evoking Solomonis party decks (also matched by '/party/deck')
-  SOLOMONIS_DECK_PATTERN
+  SOLOMONIS_DECK_PATTERN,
+  // Gacha draw results and the spark points the gacha pages show (GBF-329)
+  '/gacha/result/',
+  '/gacha/list',
+  '/rest/gacha/classic/toppage_data_by_classic_series_id/'
 ]
 
 /**
@@ -166,6 +170,13 @@ export const DATA_TYPE_RULES: readonly DataTypeRule[] = [
   },
   { dataType: 'guild_info', includes: ['/rest/guild/main/guild_info'] },
   { dataType: 'support_summons', includes: ['/profile/content/index/'] },
+  // A draw's result; '/gacha/content/result/' (its art) doesn't match
+  { dataType: 'gacha_result', includes: ['/gacha/result/'] },
+  { dataType: 'gacha_list', includes: ['/gacha/list'] },
+  {
+    dataType: 'gacha_classic_top',
+    includes: ['/rest/gacha/classic/toppage_data_by_classic_series_id/']
+  },
   // No other pattern is part of these paths, or contains them.
   { dataType: SOLOMONIS_REPORT, includes: [SOLOMONIS_REPORT_PATTERN] },
   {

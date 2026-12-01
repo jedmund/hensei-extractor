@@ -1,0 +1,29 @@
+{
+  "ceiling": {
+    "name": "Cerulean Sparks",
+    "is_available": true,
+    "start": "2026/11/30 12:00",
+    "end": "2026/12/3 18:59",
+    "disp_end": "6:59 p.m., Dec 3 (JST)",
+    "can_exchange": false,
+    "use_count": "11"
+  },
+  "legend": {
+    "lineup": [
+      {
+        "id": "212210",
+        "name": "Premium 10-Part Draw",
+        "times": "10",
+        "service_start": "12 noon, Nov 30, 2026 (JST)",
+        "service_end": "6:59 p.m., Dec 3, 2026 (JST)"
+      },
+      {
+        "id": "212211",
+        "name": "Premium Draw",
+        "times": "1",
+        "service_start": "12 noon, Nov 30, 2026 (JST)",
+        "service_end": "6:59 p.m., Dec 3, 2026 (JST)"
+      }
+    ]
+  }
+}

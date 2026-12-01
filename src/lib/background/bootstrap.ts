@@ -1,5 +1,5 @@
 import { initDebugger } from '../debugger.js'
-import { createDefaultCaptureHandler } from './capture.js'
+import { createDefaultCaptureHandler, sparkSync } from './capture.js'
 import { removeLegacyDetailCache } from './database-queue.js'
 import { createDefaultMessageListener } from './message-router.js'
 import { createDefaultWindowManager } from './window-manager.js'
@@ -18,6 +18,13 @@ export function initializeBackground(): void {
   chrome.runtime.onMessage.addListener(
     createDefaultMessageListener(windowManager)
   )
+
+  // Draws captured while signed out or offline go out on start, and again
+  // when the player signs in
+  void sparkSync.flush()
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.gbAuth?.newValue) void sparkSync.flush()
+  })
 
   removeLegacyDetailCache().catch((error: unknown) => {
     console.error('Failed to remove old detail captures:', error)
