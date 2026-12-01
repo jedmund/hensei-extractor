@@ -36,7 +36,8 @@ export interface CaptureDependencies {
   recordSpark: (
     dataType: string,
     data: unknown,
-    timestamp: number
+    timestamp: number,
+    tabId?: number
   ) => Promise<boolean>
   notifyCaptured: (message: Record<string, unknown>) => Promise<unknown>
 }
@@ -47,7 +48,8 @@ export function createCaptureHandler(dependencies: CaptureDependencies) {
     data: unknown,
     dataType: string,
     metadata: InterceptMetadata,
-    timestamp: number
+    timestamp: number,
+    tabId?: number
   ): Promise<void> {
     if (!data || !dataType || dataType === 'unknown') {
       return
@@ -139,7 +141,13 @@ export function createCaptureHandler(dependencies: CaptureDependencies) {
       } else if (SPARK_DATA_TYPES.has(dataType)) {
         // Only the parsed draw or points are kept; the URL (with the
         // player's uid) isn't.
-        cached = await dependencies.recordSpark(dataType, data, timestamp)
+        // A draw waits for its tab to leave the results screen
+        cached = await dependencies.recordSpark(
+          dataType,
+          data,
+          timestamp,
+          tabId
+        )
         actualDataType = 'spark'
       } else if (dataType === SOLOMONIS_DECK) {
         // Cached by the deck's priority from the body; the URL (with the

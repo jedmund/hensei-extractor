@@ -13,6 +13,7 @@ import {
   getDataType,
   type InterceptMetadata,
   isGameUrl,
+  isGamePageLoad,
   isStashContentUrl,
   matchesPageContext,
   parseStashName,
@@ -41,17 +42,30 @@ type OnDataInterceptedCallback = (
   data: unknown,
   dataType: string,
   metadata: InterceptMetadata,
-  timestamp: number
+  timestamp: number,
+  tabId: number
 ) => void
 
 let onDataIntercepted: OnDataInterceptedCallback | null = null
+
+/**
+ * Told when a game tab moves on: it loads another page, leaves the game or
+ * closes. Draws wait for this so the site doesn't show them before the game
+ * has (GBF-329).
+ */
+type OnTabMovedCallback = (tabId: number) => void
+let onTabMoved: OnTabMovedCallback | null = null
 
 // ==========================================
 // PUBLIC API
 // ==========================================
 
-export function initDebugger(callback: OnDataInterceptedCallback): void {
+export function initDebugger(
+  callback: OnDataInterceptedCallback,
+  tabMoved?: OnTabMovedCallback
+): void {
   onDataIntercepted = callback
+  onTabMoved = tabMoved ?? null
 
   chrome.debugger.onEvent.addListener(handleDebuggerEvent)
   chrome.debugger.onDetach.addListener(handleDebuggerDetach)
@@ -104,11 +118,13 @@ function handleTabUpdated(
     if (changeInfo.status === 'complete') doAttach(tabId)
   } else if (url) {
     // The tab left the game: stop reading its traffic.
+    onTabMoved?.(tabId)
     doDetach(tabId)
   }
 }
 
 function handleTabRemoved(tabId: number): void {
+  onTabMoved?.(tabId)
   attachedTabs.delete(tabId)
   forgetPendingRequests(tabId)
 }
@@ -221,6 +237,8 @@ function handleResponseReceived(
   const { requestId, response } = params
   const url = response.url
 
+  if (isGamePageLoad(url)) onTabMoved?.(tabId)
+
   if (shouldIntercept(url)) {
     pendingRequests.set(requestId, {
       url,
@@ -286,7 +304,7 @@ async function processInterceptedData(
 
   const metadata = buildInterceptMetadata(url, data, dataType, lastStashName)
 
-  onDataIntercepted(url, data, dataType, metadata, timestamp)
+  onDataIntercepted(url, data, dataType, metadata, timestamp, tabId)
 }
 
 async function isValidPageContext(

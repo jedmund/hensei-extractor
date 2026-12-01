@@ -114,6 +114,19 @@ export function shouldIntercept(url: string): boolean {
   return INTERCEPT_PATTERNS.some((pattern) => parsed.pathname.includes(pattern))
 }
 
+/**
+ * Whether a game request loads a page: the game fetches each screen's
+ * markup from a `/content/` path. A draw's own results screen
+ * (`/gacha/content/result/`) loads with the result, so it doesn't count:
+ * leaving the results is the next page after it (GBF-329).
+ */
+export function isGamePageLoad(url: string): boolean {
+  const parsed = parseGameUrl(url)
+  if (!parsed) return false
+  const path = parsed.pathname
+  return path.includes('/content/') && !path.includes('/gacha/content/result/')
+}
+
 /** Stash content pages are read only for the stash name in their HTML. */
 export function isStashContentUrl(url: string): boolean {
   return pathOf(url).includes(STASH_CONTENT_PATTERN)

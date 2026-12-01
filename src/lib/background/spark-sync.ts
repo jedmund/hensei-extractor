@@ -32,9 +32,25 @@ const LAST_POINTS_KEY = 'sparkLastPoints'
 const MAX_OUTBOX = 500
 const MAX_WINDOWS = 10
 
-export type SparkOutgoing =
+/**
+ * How long a draw waits for the player to leave its results before it goes
+ * out anyway: long enough for the slowest animation, for a player who
+ * leaves the results open
+ */
+export const HOLD_MS = 2 * 60 * 1000
+
+export type SparkOutgoing = (
   | { kind: 'draw'; draw: SparkDraw; observedAt: string }
   | { kind: 'points'; reading: SparkPointsReading; observedAt: string }
+) & {
+  /**
+   * The game tab whose results screen is showing this draw. It waits until
+   * that tab moves on, so the site doesn't show the draw before the game
+   * has; heldAt starts the HOLD_MS fallback.
+   */
+  heldTab?: number
+  heldAt?: number
+}
 
 export interface SparkCurrent {
   windowKey: string
@@ -65,10 +81,15 @@ export interface SparkSyncDependencies {
   set: (values: Record<string, unknown>) => Promise<void>
   /** The player's spark capture setting; nothing is queued while it's off */
   enabled: () => Promise<boolean>
+  now?: () => number
 }
 
 export function createSparkSync(deps: SparkSyncDependencies) {
   let flushing: Promise<void> | null = null
+  const now = deps.now ?? Date.now
+
+  const held = (entry: SparkOutgoing) =>
+    entry.heldTab !== undefined && now() - (entry.heldAt ?? 0) < HOLD_MS
 
   async function outbox(): Promise<SparkOutgoing[]> {
     return (await deps.get<SparkOutgoing[]>(SPARK_OUTBOX_KEY)) ?? []
@@ -118,7 +139,9 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     for (;;) {
       const queued = await outbox()
       const entry = queued[0]
-      if (!entry) return
+      // Everything after a draw still on its results screen waits with it,
+      // so the account sees draws in order
+      if (!entry || held(entry)) return
 
       const [endpoint, body] = request(entry)
       const result = await deps.post(endpoint, body)
@@ -162,7 +185,8 @@ export function createSparkSync(deps: SparkSyncDependencies) {
   async function record(
     dataType: string,
     data: unknown,
-    timestamp: number
+    timestamp: number,
+    tabId?: number
   ): Promise<boolean> {
     if (!(await deps.enabled())) return false
     const observedAt = new Date(timestamp).toISOString()
@@ -170,7 +194,17 @@ export function createSparkSync(deps: SparkSyncDependencies) {
       const draw = parseDrawResult(data)
       if (!draw) return false
       await rememberPoints(windowKey(draw.window), draw.points)
-      await enqueue({ kind: 'draw', draw, observedAt })
+      // Drawing again means the last results were seen
+      if (tabId !== undefined) await unhold(tabId)
+      await enqueue({
+        kind: 'draw',
+        draw,
+        observedAt,
+        ...(tabId === undefined ? {} : { heldTab: tabId, heldAt: now() })
+      })
+      // The fallback for results left open; best-effort, since the service
+      // worker may sleep, and the next flush checks the time again
+      if (tabId !== undefined) setTimeout(() => void flush(), HOLD_MS + 1000)
     } else {
       const reading = parsePointsReading(
         data,
@@ -187,7 +221,28 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     return true
   }
 
-  return { record, flush }
+  async function unhold(tabId: number): Promise<boolean> {
+    const queued = await outbox()
+    if (!queued.some((entry) => entry.heldTab === tabId)) return false
+    await deps.set({
+      [SPARK_OUTBOX_KEY]: queued.map((entry) => {
+        if (entry.heldTab !== tabId) return entry
+        const { heldTab: _tab, heldAt: _at, ...rest } = entry
+        return rest
+      })
+    })
+    return true
+  }
+
+  /**
+   * The game tab moved on from its results (another page, another tab URL,
+   * closed): its draws have been seen and can go out
+   */
+  async function release(tabId: number): Promise<void> {
+    if (await unhold(tabId)) await flush()
+  }
+
+  return { record, flush, release }
 }
 
 /** How often the background re-reads the setting, which the site can change */

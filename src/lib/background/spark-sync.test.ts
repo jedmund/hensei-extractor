@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createSparkSync,
+  HOLD_MS,
   SPARK_CURRENT_KEY,
   SPARK_OUTBOX_KEY
 } from './spark-sync.js'
@@ -15,7 +16,11 @@ const fixture = (name: string): unknown =>
     )
   )
 
-function setup(results: ApiResult[] = [], enabled = true) {
+function setup(
+  results: ApiResult[] = [],
+  enabled = true,
+  clock = { now: TIME_NOW }
+) {
   const store: Record<string, unknown> = {}
   const post = vi.fn(
     async (_endpoint: string, _body: unknown): Promise<ApiResult> =>
@@ -25,12 +30,14 @@ function setup(results: ApiResult[] = [], enabled = true) {
     post,
     get: async <T>(key: string) => store[key] as T | undefined,
     set: async (values) => void Object.assign(store, values),
-    enabled: async () => enabled
+    enabled: async () => enabled,
+    now: () => clock.now
   })
   return { sync, post, store }
 }
 
 const TIME = Date.parse('2026-12-01T21:17:47Z')
+const TIME_NOW = 1_000_000
 
 describe('spark sync', () => {
   it('sends a draw and keeps the spark the API returns', async () => {
@@ -134,6 +141,99 @@ describe('spark sync', () => {
 
     expect(store[SPARK_OUTBOX_KEY]).toBeUndefined()
     expect(post).not.toHaveBeenCalled()
+  })
+
+  describe('a draw on its results screen', () => {
+    const GAME_TAB = 7
+
+    it('waits until the game tab leaves the results', async () => {
+      const { sync, post } = setup()
+
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-10.json'),
+        TIME,
+        GAME_TAB
+      )
+      await sync.flush()
+      expect(post).not.toHaveBeenCalled()
+
+      await sync.release(GAME_TAB)
+      expect(post).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes out when the player draws again', async () => {
+      const { sync, post } = setup()
+
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-10.json'),
+        TIME,
+        GAME_TAB
+      )
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-ticket.json'),
+        TIME,
+        GAME_TAB
+      )
+      await sync.flush()
+
+      const points = post.mock.calls.map(
+        ([, body]) => (body as { draw: { points: number } }).draw.points
+      )
+      expect(points).toEqual([10])
+    })
+
+    it('holds back what came after it, so draws arrive in order', async () => {
+      const { sync, post } = setup()
+
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-ticket.json'),
+        TIME,
+        GAME_TAB
+      )
+      await sync.record(
+        'gacha_result',
+        fixture('result-classic-10.json'),
+        TIME,
+        8
+      )
+      await sync.release(8)
+
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('goes out anyway once results are left open long enough', async () => {
+      const clock = { now: TIME_NOW }
+      const { sync, post } = setup([], true, clock)
+
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-10.json'),
+        TIME,
+        GAME_TAB
+      )
+      clock.now += HOLD_MS
+      await sync.flush()
+
+      expect(post).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves other tabs alone', async () => {
+      const { sync, post } = setup()
+
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-10.json'),
+        TIME,
+        GAME_TAB
+      )
+      await sync.release(99)
+
+      expect(post).not.toHaveBeenCalled()
+    })
   })
 
   it('ignores responses that are not draws or spark points', async () => {

@@ -209,7 +209,7 @@ describe('capture dispatcher', () => {
       { result: [] },
       metadata,
       'recordSpark',
-      ['gacha_result', { result: [] }, 700],
+      ['gacha_result', { result: [] }, 700, undefined],
       'spark'
     ],
     [

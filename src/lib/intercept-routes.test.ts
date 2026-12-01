@@ -12,6 +12,7 @@ import {
   getUnfPageNumber,
   INTERCEPT_PATTERNS,
   isGameUrl,
+  isGamePageLoad,
   isStashContentUrl,
   matchesPageContext,
   parseStashName,
@@ -197,6 +198,15 @@ describe('shouldIntercept', () => {
   it('ignores GBF pages that are not captured', () => {
     expect(shouldIntercept(gbf('/quest/content/index'))).toBe(false)
     expect(shouldIntercept(gbf('/rest/sound/mypage_voice'))).toBe(false)
+    // A draw's results screen loads with the result; any other page means
+    // the player left it
+    expect(isGamePageLoad(gbf('/gacha/content/index'))).toBe(true)
+    expect(isGamePageLoad(gbf('/quest/content/index'))).toBe(true)
+    expect(isGamePageLoad(gbf('/gacha/content/result/legend/212210'))).toBe(
+      false
+    )
+    expect(isGamePageLoad(gbf('/gacha/result//legend/212210'))).toBe(false)
+    expect(isGamePageLoad('https://example.com/content/index')).toBe(false)
     // A draw's art, not its result
     expect(shouldIntercept(gbf('/gacha/content/result/legend/212210'))).toBe(
       false

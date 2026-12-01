@@ -10,7 +10,9 @@ export function initializeBackground(): void {
   if (initialized) return
   initialized = true
 
-  initDebugger(createDefaultCaptureHandler())
+  initDebugger(createDefaultCaptureHandler(), (tabId) => {
+    void sparkSync.release(tabId)
+  })
 
   const windowManager = createDefaultWindowManager()
   windowManager.registerListeners()
