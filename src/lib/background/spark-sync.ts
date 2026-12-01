@@ -206,7 +206,7 @@ async function sparkCaptureEnabled(): Promise<boolean> {
     | undefined
   if (!auth?.access_token) return false
   if (Date.now() - settingCheckedAt < SETTING_CHECK_MS) {
-    return auth.sparkCapture === true
+    return auth.sparkCapture !== false
   }
 
   settingCheckedAt = Date.now()
@@ -215,7 +215,7 @@ async function sparkCaptureEnabled(): Promise<boolean> {
       spark_capture?: boolean
     } | null
     if (typeof info?.spark_capture !== 'boolean')
-      return auth.sparkCapture === true
+      return auth.sparkCapture !== false
     if (info.spark_capture !== auth.sparkCapture) {
       // Read again: the side panel may have written the sign-in meanwhile
       const latest = (await chrome.storage.local.get('gbAuth')).gbAuth
@@ -227,7 +227,7 @@ async function sparkCaptureEnabled(): Promise<boolean> {
     }
     return info.spark_capture
   } catch {
-    return auth.sparkCapture === true
+    return auth.sparkCapture !== false
   }
 }
 

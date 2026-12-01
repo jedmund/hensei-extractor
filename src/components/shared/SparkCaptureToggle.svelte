@@ -1,7 +1,7 @@
 <!--
-  Whether the extension builds sparks from the player's draws (GBF-329). Off
-  until turned on; it saves to the account's spark_capture setting, which the
-  site shares. Turning it off drops draws still waiting to be sent.
+  Whether the extension builds sparks from the player's draws (GBF-329). On
+  by default; it saves to the account's spark_capture setting, which the site
+  shares. Turning it off drops draws still waiting to be sent.
 -->
 <script lang="ts">
   import * as m from '../../paraglide/messages.js'
@@ -31,7 +31,7 @@
 
 <MenuSwitch
   label={m.profile_spark_capture()}
-  checked={app.auth?.sparkCapture ?? false}
+  checked={app.auth?.sparkCapture ?? true}
   onCheckedChange={handleToggle}
 >
   {#snippet left()}{m.switch_on()}{/snippet}

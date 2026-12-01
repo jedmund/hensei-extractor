@@ -177,7 +177,7 @@
           language: userInfo.language || app.auth.language,
           role: userInfo.role ?? app.auth.role,
           simplePortraits: userInfo.simple_portraits || false,
-          sparkCapture: userInfo.spark_capture ?? false,
+          sparkCapture: userInfo.spark_capture ?? true,
           defaultImportVisibility:
             userInfo.default_import_visibility ??
             app.auth.defaultImportVisibility,
