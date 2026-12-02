@@ -1,0 +1,19 @@
+{
+  "ceiling": {
+    "classic_series_id": 502041,
+    "name": "Vermilion Sparks III",
+    "edited_series_name": "Classic draw III",
+    "can_exchange": false,
+    "use_count": 10,
+    "is_limited": false,
+    "is_unused_classic": false,
+    "start": "2026/3/10 19:00",
+    "end": "2027/3/10 18:59",
+    "disp_end": "6:59 p.m., Mar 10, 2027 (JST)"
+  },
+  "classic_series_data": {
+    "classic_series_id": 502041,
+    "classic_series_name": "Classic Draw III",
+    "classic_display_num": "3"
+  }
+}

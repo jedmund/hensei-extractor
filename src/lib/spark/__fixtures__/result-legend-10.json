@@ -1,0 +1,156 @@
+{
+  "type": "legend",
+  "gacha_type": "legend",
+  "count": 10,
+  "is_collaboration": false,
+  "is_starlegend": false,
+  "ceiling": {
+    "name": "Cerulean Sparks",
+    "is_available": true,
+    "start": "2026/11/30 12:00",
+    "end": "2026/12/3 18:59",
+    "disp_end": "6:59 p.m., Dec 3 (JST)",
+    "can_exchange": false,
+    "use_count": "10"
+  },
+  "gacha": [
+    {
+      "id": "212210",
+      "name": "Premium 10-Part Draw",
+      "start": "11/30 12:00",
+      "end": "12/31 23:59"
+    }
+  ],
+  "result": [
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Neckchopper",
+      "reward_id": "1020301600",
+      "attribute": "6",
+      "kind": "4",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Old Sword",
+      "reward_id": "1020002200",
+      "attribute": "4",
+      "kind": "1",
+      "is_new": false,
+      "moon_rarity": "2",
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "2",
+      "reward_type": "summon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Dragonflair",
+      "reward_id": "2020010000",
+      "attribute": "4",
+      "kind": null,
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Dark Knife",
+      "reward_id": "1020101900",
+      "attribute": "6",
+      "kind": "2",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Prism Tear",
+      "reward_id": "1020002500",
+      "attribute": "5",
+      "kind": "1",
+      "is_new": false,
+      "moon_rarity": "2",
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Harvester",
+      "reward_id": "1020301300",
+      "attribute": "2",
+      "kind": "4",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Straight Anchor",
+      "reward_id": "1020501000",
+      "attribute": "2",
+      "kind": "6",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "2",
+      "reward_type": "summon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Swordshark",
+      "reward_id": "2020017000",
+      "attribute": "2",
+      "kind": null,
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "3",
+      "reward_rare": "S Rare",
+      "reward_name": "Sword of Lisblanc",
+      "reward_id": "1030102600",
+      "attribute": "4",
+      "kind": "2",
+      "is_new": false,
+      "moon_rarity": "3",
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "4",
+      "reward_rare": "SS Rare",
+      "reward_name": "White Sword of Splendor",
+      "reward_id": "1040029200",
+      "attribute": "5",
+      "kind": "1",
+      "is_new": true,
+      "moon_rarity": false,
+      "series_name": "[Grand Weapons]"
+    }
+  ]
+}

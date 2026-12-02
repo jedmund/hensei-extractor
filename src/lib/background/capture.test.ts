@@ -33,6 +33,7 @@ function createDependencies(): CaptureDependencies {
     cacheWonders: vi.fn(async () => true),
     cacheSolomonisReport: vi.fn(async () => 'solomonis_run_381099'),
     cacheSolomonisDeck: vi.fn(async () => 'solomonis_deck_31001'),
+    recordSpark: vi.fn(async () => true),
     notifyCaptured: vi.fn(async () => undefined)
   }
 }
@@ -201,6 +202,15 @@ describe('capture dispatcher', () => {
       'cacheWonders',
       [[{ category_id: '1', item: [] }], 700],
       'wonders'
+    ],
+    [
+      // Draws and spark points go to the spark outbox without the URL
+      'gacha_result',
+      { result: [] },
+      metadata,
+      'recordSpark',
+      ['gacha_result', { result: [] }, 700, undefined],
+      'spark'
     ],
     [
       'other',

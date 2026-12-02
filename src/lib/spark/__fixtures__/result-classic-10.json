@@ -1,0 +1,164 @@
+{
+  "type": "classic",
+  "gacha_type": "classic",
+  "count": 10,
+  "is_collaboration": false,
+  "is_starlegend": false,
+  "ceiling": {
+    "classic_series_id": 502041,
+    "name": "Vermilion Sparks III",
+    "edited_series_name": "Classic draw III",
+    "can_exchange": false,
+    "use_count": 10,
+    "is_limited": false,
+    "is_unused_classic": false,
+    "start": "2026/3/10 19:00",
+    "end": "2027/3/10 18:59",
+    "disp_end": "6:59 p.m., Mar 10, 2027 (JST)"
+  },
+  "gacha": [
+    {
+      "id": "502040",
+      "name": "Classic 10-Part Draw III",
+      "start": "3/10 19:00",
+      "end": "12/31 18:59"
+    }
+  ],
+  "classic_series_data": {
+    "classic_series_id": 502041,
+    "classic_series_name": "Classic Draw III",
+    "classic_display_num": "3"
+  },
+  "result": [
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Dark Knife",
+      "reward_id": "1020101900",
+      "attribute": "6",
+      "kind": "2",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "2",
+      "reward_type": "summon",
+      "reward_rare_val": "3",
+      "reward_rare": "S Rare",
+      "reward_name": "Zircon Carbuncle",
+      "reward_id": "2030024000",
+      "attribute": "3",
+      "kind": null,
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": "[Carbuncle Series]"
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Evil Wand",
+      "reward_id": "1020401800",
+      "attribute": "6",
+      "kind": "5",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Claymore",
+      "reward_id": "1020000000",
+      "attribute": "1",
+      "kind": "1",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "2",
+      "reward_type": "summon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Mandrake",
+      "reward_id": "2020013000",
+      "attribute": "3",
+      "kind": null,
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Aquan Killer",
+      "reward_id": "1020201500",
+      "attribute": "2",
+      "kind": "3",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Blue Crest",
+      "reward_id": "1020002900",
+      "attribute": "5",
+      "kind": "1",
+      "is_new": false,
+      "moon_rarity": "2",
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "3",
+      "reward_rare": "S Rare",
+      "reward_name": "Cloud Tomahawk",
+      "reward_id": "1030303600",
+      "attribute": "4",
+      "kind": "4",
+      "is_new": false,
+      "moon_rarity": "3",
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "2",
+      "reward_type": "summon",
+      "reward_rare_val": "2",
+      "reward_rare": "Rare",
+      "reward_name": "Belle",
+      "reward_id": "2020033000",
+      "attribute": "4",
+      "kind": null,
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    },
+    {
+      "reward_type_val": "1",
+      "reward_type": "weapon",
+      "reward_rare_val": "3",
+      "reward_rare": "S Rare",
+      "reward_name": "Pastoral Staff",
+      "reward_id": "1030400200",
+      "attribute": "3",
+      "kind": "5",
+      "is_new": false,
+      "moon_rarity": false,
+      "series_name": ""
+    }
+  ]
+}

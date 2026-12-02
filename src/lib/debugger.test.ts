@@ -18,6 +18,7 @@ type TabUpdatedListener = (
 
 interface Harness {
   intercepted: ReturnType<typeof vi.fn>
+  tabMoved: ReturnType<typeof vi.fn>
   getResponseBody: ReturnType<typeof vi.fn>
   attach: ReturnType<typeof vi.fn>
   detach: ReturnType<typeof vi.fn>
@@ -93,10 +94,12 @@ async function setup(): Promise<Harness> {
 
   const debuggerModule: typeof DebuggerModule = await import('./debugger.js')
   const intercepted = vi.fn()
-  debuggerModule.initDebugger(intercepted)
+  const tabMoved = vi.fn()
+  debuggerModule.initDebugger(intercepted, tabMoved)
 
   return {
     intercepted,
+    tabMoved,
     getResponseBody,
     attach,
     detach,
@@ -169,6 +172,7 @@ describe('debugger capture pipeline', () => {
       data,
       'party',
       { ...EMPTY_METADATA, partyId: '1_3' },
+      expect.any(Number),
       expect.any(Number)
     )
   })
@@ -339,6 +343,7 @@ describe('debugger capture pipeline', () => {
       { id: 1 },
       'detail_weapon',
       EMPTY_METADATA,
+      expect.any(Number),
       expect.any(Number)
     )
   })
@@ -396,6 +401,32 @@ describe('debugger capture pipeline', () => {
 
     expect(harness.getResponseBody).not.toHaveBeenCalled()
     expect(harness.intercepted).not.toHaveBeenCalled()
+  })
+})
+
+describe("leaving a draw's results", () => {
+  it('tells when the game tab loads another page, but not the results screen', async () => {
+    const harness = await setup()
+
+    await harness.respond(
+      `${GAME}/gacha/content/result/legend/212210${QUERY}`,
+      {}
+    )
+    await harness.respond(`${GAME}/gacha/result//legend/212210${QUERY}`, {})
+    expect(harness.tabMoved).not.toHaveBeenCalled()
+
+    await harness.respond(`${GAME}/gacha/content/index${QUERY}`, {})
+    expect(harness.tabMoved).toHaveBeenCalledWith(TAB_ID)
+  })
+
+  it('tells when the game tab leaves the game', async () => {
+    const harness = await setup()
+
+    await harness.updateTab(
+      { url: 'https://example.com/' },
+      'https://example.com/'
+    )
+    expect(harness.tabMoved).toHaveBeenCalledWith(TAB_ID)
   })
 })
 
