@@ -6,6 +6,7 @@
   import MenuItem from '../shared/MenuItem.svelte'
   import LanguageToggle from '../shared/LanguageToggle.svelte'
   import ThemeToggle from '../shared/ThemeToggle.svelte'
+  import SparkCaptureToggle from '../shared/SparkCaptureToggle.svelte'
   import {
     clearCache,
     popOutWindow
@@ -101,6 +102,7 @@
 
     <LanguageToggle />
     <ThemeToggle />
+    <SparkCaptureToggle />
 
     <div class="popover-divider"></div>
 

@@ -70,7 +70,11 @@ export const INTERCEPT_PATTERNS = [
   SOLOMONIS_REPORT_BOOK_PATTERN,
   SOLOMONIS_REPORT_BOOK_REST_PATTERN,
   // Evoking Solomonis party decks (also matched by '/party/deck')
-  SOLOMONIS_DECK_PATTERN
+  SOLOMONIS_DECK_PATTERN,
+  // Gacha draw results and the spark points the gacha pages show (GBF-329)
+  '/gacha/result/',
+  '/gacha/list',
+  '/rest/gacha/classic/toppage_data_by_classic_series_id/'
 ]
 
 /**
@@ -108,6 +112,19 @@ export function shouldIntercept(url: string): boolean {
   const parsed = parseGameUrl(url)
   if (!parsed) return false
   return INTERCEPT_PATTERNS.some((pattern) => parsed.pathname.includes(pattern))
+}
+
+/**
+ * Whether a game request loads a page: the game fetches each screen's
+ * markup from a `/content/` path. A draw's own results screen
+ * (`/gacha/content/result/`) loads with the result, so it doesn't count:
+ * leaving the results is the next page after it (GBF-329).
+ */
+export function isGamePageLoad(url: string): boolean {
+  const parsed = parseGameUrl(url)
+  if (!parsed) return false
+  const path = parsed.pathname
+  return path.includes('/content/') && !path.includes('/gacha/content/result/')
 }
 
 /** Stash content pages are read only for the stash name in their HTML. */
@@ -166,6 +183,13 @@ export const DATA_TYPE_RULES: readonly DataTypeRule[] = [
   },
   { dataType: 'guild_info', includes: ['/rest/guild/main/guild_info'] },
   { dataType: 'support_summons', includes: ['/profile/content/index/'] },
+  // A draw's result; '/gacha/content/result/' (its art) doesn't match
+  { dataType: 'gacha_result', includes: ['/gacha/result/'] },
+  { dataType: 'gacha_list', includes: ['/gacha/list'] },
+  {
+    dataType: 'gacha_classic_top',
+    includes: ['/rest/gacha/classic/toppage_data_by_classic_series_id/']
+  },
   // No other pattern is part of these paths, or contains them.
   { dataType: SOLOMONIS_REPORT, includes: [SOLOMONIS_REPORT_PATTERN] },
   {
