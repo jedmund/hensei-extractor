@@ -7,7 +7,7 @@
   import * as m from '../../paraglide/messages.js'
   import { app } from '../../lib/state/app.svelte.js'
   import { updateUserSettings } from '../../lib/auth.js'
-  import { SPARK_OUTBOX_KEY } from '../../lib/background/spark-sync.js'
+  import { SPARK_OUTBOX_KEY } from '../../lib/spark/storage.js'
   import MenuSwitch from './MenuSwitch.svelte'
 
   async function handleToggle(checked: boolean) {

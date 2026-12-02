@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  createSparkSync,
-  HOLD_MS,
-  SPARK_CURRENT_KEY,
-  SPARK_OUTBOX_KEY
-} from './spark-sync.js'
+import { createSparkSync, HOLD_MS } from './spark-sync.js'
+import { SPARK_CURRENT_KEY, SPARK_OUTBOX_KEY } from '../spark/storage.js'
 import type { ApiResult } from './types.js'
 
 const fixture = (name: string): unknown =>
@@ -19,7 +15,8 @@ const fixture = (name: string): unknown =>
 function setup(
   results: ApiResult[] = [],
   enabled = true,
-  clock = { now: TIME_NOW }
+  clock = { now: TIME_NOW },
+  account: { id: string | undefined } = { id: 'user-1' }
 ) {
   const store: Record<string, unknown> = {}
   const post = vi.fn(
@@ -31,6 +28,7 @@ function setup(
     get: async <T>(key: string) => store[key] as T | undefined,
     set: async (values) => void Object.assign(store, values),
     enabled: async () => enabled,
+    userId: async () => account.id,
     now: () => clock.now
   })
   return { sync, post, store }
@@ -242,6 +240,57 @@ describe('spark sync', () => {
       await sync.release(99)
 
       expect(drawsSent(post)).toHaveLength(0)
+    })
+  })
+
+  describe('accounts', () => {
+    it('keeps draws while signed out and sends them on sign-in', async () => {
+      const account: { id: string | undefined } = { id: 'user-1' }
+      const { sync, post, store } = setup([], true, { now: TIME_NOW }, account)
+
+      account.id = 'user-1'
+      await sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+      account.id = undefined
+      await sync.flush()
+      expect(post).not.toHaveBeenCalled()
+      expect(store[SPARK_OUTBOX_KEY]).toHaveLength(1)
+
+      account.id = 'user-1'
+      await sync.flush()
+      expect(post).toHaveBeenCalledTimes(1)
+      expect(store[SPARK_CURRENT_KEY]).toMatchObject({ userId: 'user-1' })
+    })
+
+    it('drops draws captured for another account instead of sending them as this one', async () => {
+      const account: { id: string | undefined } = { id: 'user-1' }
+      const { sync, post, store } = setup(
+        [{ error: 'not_logged_in' }],
+        true,
+        { now: TIME_NOW },
+        account
+      )
+
+      await sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+      await sync.flush()
+      account.id = 'user-2'
+      await sync.flush()
+
+      expect(post).toHaveBeenCalledTimes(1)
+      expect(store[SPARK_OUTBOX_KEY]).toEqual([])
+    })
+
+    it('captures nothing while signed out', async () => {
+      const { sync, store } = setup(
+        [],
+        true,
+        { now: TIME_NOW },
+        { id: undefined }
+      )
+
+      await expect(
+        sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+      ).resolves.toBe(false)
+      expect(store[SPARK_OUTBOX_KEY]).toBeUndefined()
     })
   })
 

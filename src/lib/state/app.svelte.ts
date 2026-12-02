@@ -22,6 +22,7 @@ export interface AuthData {
   /** Build sparks from the player's draws (the account's spark_capture) */
   sparkCapture?: boolean
   user?: {
+    id?: string
     username?: string
   }
 }

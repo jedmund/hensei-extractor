@@ -5,7 +5,8 @@
   import * as m from '../../paraglide/messages.js'
   import { getSiteBaseUrl } from '../../lib/constants.js'
   import { formatAge } from '../../lib/cache.js'
-  import { SPARK_CURRENT_KEY, type SparkCurrent } from '../../lib/background/spark-sync.js'
+  import { app } from '../../lib/state/app.svelte.js'
+  import { SPARK_CURRENT_KEY, sparkIsLive, type SparkCurrent } from '../../lib/spark/storage.js'
   import type { FormattedCacheStatus } from '../../lib/types/cache.js'
   import CacheItemRow from './CacheItemRow.svelte'
 
@@ -28,8 +29,14 @@
     | { id?: string; draws?: number; missing_draws?: number; in_progress?: boolean; characters?: string[]; moons?: string[]; summons?: string[] }
     | undefined)
 
-  // Only while its spark window is open
-  const shown = $derived(Boolean(spark?.id && spark.in_progress))
+  // The signed-in account's spark, while its spark window is open; checked
+  // again each minute, since nothing is sent once the window ends
+  let now = $state(Date.now())
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 60_000)
+    return () => clearInterval(timer)
+  })
+  const shown = $derived(sparkIsLive(current, app.auth?.user?.id, now))
 
   const status = $derived.by((): FormattedCacheStatus => {
     const ssrs = (spark?.characters?.length ?? 0) + (spark?.moons?.length ?? 0) + (spark?.summons?.length ?? 0)

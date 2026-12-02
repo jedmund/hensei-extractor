@@ -21,10 +21,12 @@ import {
   type SparkDraw,
   type SparkPointsReading
 } from '../spark/parse.js'
+import {
+  SPARK_CURRENT_KEY,
+  SPARK_OUTBOX_KEY,
+  type SparkCurrent
+} from '../spark/storage.js'
 
-export const SPARK_OUTBOX_KEY = 'sparkOutbox'
-/** The spark the API last returned, for the side panel */
-export const SPARK_CURRENT_KEY = 'sparkCurrent'
 /** Spark points last seen per window, so an unchanged page sends nothing */
 const LAST_POINTS_KEY = 'sparkLastPoints'
 
@@ -50,12 +52,11 @@ export type SparkOutgoing = (
    */
   heldTab?: number
   heldAt?: number
-}
-
-export interface SparkCurrent {
-  windowKey: string
-  spark: Record<string, unknown>
-  updatedAt: number
+  /**
+   * The granblue.team account signed in when it was captured. It's only
+   * sent as that account: after a switch to another, it's dropped.
+   */
+  userId?: string
 }
 
 /** Errors worth trying again later; anything else drops the entry */
@@ -81,6 +82,8 @@ export interface SparkSyncDependencies {
   set: (values: Record<string, unknown>) => Promise<void>
   /** The player's spark capture setting; nothing is queued while it's off */
   enabled: () => Promise<boolean>
+  /** The signed-in granblue.team account, if any */
+  userId: () => Promise<string | undefined>
   now?: () => number
 }
 
@@ -153,6 +156,13 @@ export function createSparkSync(deps: SparkSyncDependencies) {
       // Everything after a draw still on its results screen waits with it,
       // so the account sees draws in order
       if (!entry || held(entry)) return
+      // Signed out, it waits for the player to sign back in
+      const userId = await deps.userId()
+      if (!userId) return
+      if (entry.userId && entry.userId !== userId) {
+        await deps.set({ [SPARK_OUTBOX_KEY]: (await outbox()).slice(1) })
+        continue
+      }
 
       const [endpoint, body] = request(entry)
       const result = await deps.post(endpoint, body)
@@ -168,6 +178,7 @@ export function createSparkSync(deps: SparkSyncDependencies) {
         : (result.data?.spark as Record<string, unknown> | null | undefined)
       if (spark) {
         const current: SparkCurrent = {
+          userId,
           windowKey: windowKey(windowOf(entry)),
           spark,
           updatedAt: Date.now()
@@ -199,7 +210,8 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     timestamp: number,
     tabId?: number
   ): Promise<boolean> {
-    if (!(await deps.enabled())) return false
+    const userId = await deps.userId()
+    if (!userId || !(await deps.enabled())) return false
     const observedAt = new Date(timestamp).toISOString()
     if (dataType === 'gacha_result') {
       const draw = parseDrawResult(data)
@@ -214,13 +226,15 @@ export function createSparkSync(deps: SparkSyncDependencies) {
         await enqueueUnheld({
           kind: 'points',
           reading: { window: draw.window, points: draw.points },
-          observedAt
+          observedAt,
+          userId
         })
       }
       await enqueue({
         kind: 'draw',
         draw,
         observedAt,
+        userId,
         ...(tabId === undefined ? {} : { heldTab: tabId, heldAt: now() })
       })
       // The fallback for results left open; best-effort, since the service
@@ -236,7 +250,7 @@ export function createSparkSync(deps: SparkSyncDependencies) {
       // The page shows the same points on every visit; only a change is news
       if ((await lastPoints())[key] === reading.points) return false
       await rememberPoints(key, reading.points)
-      await enqueue({ kind: 'points', reading, observedAt })
+      await enqueue({ kind: 'points', reading, observedAt, userId })
     }
     void flush()
     return true
@@ -313,6 +327,13 @@ export function createDefaultSparkSync(post: SparkSyncDependencies['post']) {
     get: async <T>(key: string) =>
       (await chrome.storage.local.get(key))[key] as T | undefined,
     set: (values) => chrome.storage.local.set(values),
-    enabled: sparkCaptureEnabled
+    enabled: sparkCaptureEnabled,
+    userId: async () => {
+      const { gbAuth } = await chrome.storage.local.get('gbAuth')
+      const auth = gbAuth as
+        | { access_token?: string; user?: { id?: string } }
+        | undefined
+      return auth?.access_token ? auth.user?.id : undefined
+    }
   })
 }
