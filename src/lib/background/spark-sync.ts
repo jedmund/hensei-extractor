@@ -113,6 +113,17 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     await deps.set({ [SPARK_OUTBOX_KEY]: queued })
   }
 
+  /** Queues ahead of the first held draw, so it isn't kept waiting */
+  async function enqueueUnheld(entry: SparkOutgoing): Promise<void> {
+    const queued = await outbox()
+    const at = queued.findIndex(held)
+    const next =
+      at === -1
+        ? [...queued, entry]
+        : [...queued.slice(0, at), entry, ...queued.slice(at)]
+    await deps.set({ [SPARK_OUTBOX_KEY]: next.slice(-MAX_OUTBOX) })
+  }
+
   function request(entry: SparkOutgoing): [string, unknown] {
     if (entry.kind === 'draw') {
       const { window, points, count, items } = entry.draw
@@ -196,6 +207,16 @@ export function createSparkSync(deps: SparkSyncDependencies) {
       await rememberPoints(windowKey(draw.window), draw.points)
       // Drawing again means the last results were seen
       if (tabId !== undefined) await unhold(tabId)
+      // The count isn't a spoiler: it goes out now, and the items once the
+      // player has seen them. Until then the account counts these draws
+      // without their items.
+      if (tabId !== undefined) {
+        await enqueueUnheld({
+          kind: 'points',
+          reading: { window: draw.window, points: draw.points },
+          observedAt
+        })
+      }
       await enqueue({
         kind: 'draw',
         draw,

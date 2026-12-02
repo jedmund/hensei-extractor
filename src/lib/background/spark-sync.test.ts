@@ -144,9 +144,12 @@ describe('spark sync', () => {
   })
 
   describe('a draw on its results screen', () => {
+    // Only draws carry items; the count goes out on its own straight away
+    const drawsSent = (post: { mock: { calls: unknown[][] } }) =>
+      post.mock.calls.filter(([endpoint]) => endpoint === '/sparks/draws')
     const GAME_TAB = 7
 
-    it('waits until the game tab leaves the results', async () => {
+    it('sends the count now and the items once the game tab leaves the results', async () => {
       const { sync, post } = setup()
 
       await sync.record(
@@ -156,10 +159,16 @@ describe('spark sync', () => {
         GAME_TAB
       )
       await sync.flush()
-      expect(post).not.toHaveBeenCalled()
+      expect(post.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+        '/sparks/points'
+      ])
+      expect(post.mock.calls[0]![1]).toMatchObject({ points: { points: 10 } })
 
       await sync.release(GAME_TAB)
-      expect(post).toHaveBeenCalledTimes(1)
+      expect(post.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+        '/sparks/points',
+        '/sparks/draws'
+      ])
     })
 
     it('goes out when the player draws again', async () => {
@@ -179,7 +188,7 @@ describe('spark sync', () => {
       )
       await sync.flush()
 
-      const points = post.mock.calls.map(
+      const points = drawsSent(post).map(
         ([, body]) => (body as { draw: { points: number } }).draw.points
       )
       expect(points).toEqual([10])
@@ -202,7 +211,7 @@ describe('spark sync', () => {
       )
       await sync.release(8)
 
-      expect(post).not.toHaveBeenCalled()
+      expect(drawsSent(post)).toHaveLength(0)
     })
 
     it('goes out anyway once results are left open long enough', async () => {
@@ -218,7 +227,7 @@ describe('spark sync', () => {
       clock.now += HOLD_MS
       await sync.flush()
 
-      expect(post).toHaveBeenCalledTimes(1)
+      expect(drawsSent(post)).toHaveLength(1)
     })
 
     it('leaves other tabs alone', async () => {
@@ -232,7 +241,7 @@ describe('spark sync', () => {
       )
       await sync.release(99)
 
-      expect(post).not.toHaveBeenCalled()
+      expect(drawsSent(post)).toHaveLength(0)
     })
   })
 
