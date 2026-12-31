@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it, vi } from 'vitest'
-import { createSparkSync, HOLD_MS } from './spark-sync.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  createDefaultSparkSync,
+  createSparkSync,
+  HOLD_MS,
+  rememberSparkCapture
+} from './spark-sync.js'
 import { SPARK_CURRENT_KEY, SPARK_OUTBOX_KEY } from '../spark/storage.js'
 import type { ApiResult } from './types.js'
 
@@ -279,10 +284,35 @@ describe('spark sync', () => {
       expect(store[SPARK_OUTBOX_KEY]).toEqual([])
     })
 
-    it('captures nothing while signed out', async () => {
+    it('sends draws captured signed out to the next account, in order', async () => {
+      const account: { id: string | undefined } = { id: undefined }
+      const { sync, post, store } = setup([], true, { now: TIME_NOW }, account)
+
+      await expect(
+        sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+      ).resolves.toBe(true)
+      await sync.flush()
+      expect(post).not.toHaveBeenCalled()
+
+      account.id = 'user-1'
+      await sync.record(
+        'gacha_result',
+        fixture('result-legend-ticket.json'),
+        TIME + 1000
+      )
+      await sync.flush()
+
+      expect(post.mock.calls.map(([, body]) => body)).toMatchObject([
+        { draw: { points: 10, observed_at: '2026-12-01T21:17:47.000Z' } },
+        { draw: { points: 11, observed_at: '2026-12-01T21:17:48.000Z' } }
+      ])
+      expect(store[SPARK_OUTBOX_KEY]).toEqual([])
+    })
+
+    it('queues nothing signed out when the last account had capture off', async () => {
       const { sync, store } = setup(
         [],
-        true,
+        false,
         { now: TIME_NOW },
         { id: undefined }
       )
@@ -291,6 +321,54 @@ describe('spark sync', () => {
         sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
       ).resolves.toBe(false)
       expect(store[SPARK_OUTBOX_KEY]).toBeUndefined()
+    })
+  })
+
+  it('keeps a draw captured while another is being sent', async () => {
+    const { sync, post } = setup()
+
+    await Promise.all([
+      sync.record('gacha_result', fixture('result-legend-10.json'), TIME),
+      sync.record('gacha_result', fixture('result-legend-ticket.json'), TIME),
+      sync.record('gacha_result', fixture('result-classic-10.json'), TIME)
+    ])
+    await sync.flush()
+    await sync.flush()
+
+    expect(post).toHaveBeenCalledTimes(3)
+  })
+
+  describe('the setting while signed out', () => {
+    const useStorage = (stored: Record<string, unknown>) => {
+      vi.stubGlobal('chrome', {
+        storage: {
+          local: {
+            get: async (keys: string | string[]) =>
+              Object.fromEntries(
+                [keys].flat().map((key) => [key, stored[key]])
+              ),
+            set: async (values: Record<string, unknown>) =>
+              void Object.assign(stored, values)
+          }
+        }
+      })
+      return createDefaultSparkSync(async () => ({}))
+    }
+    const draw = (sync: ReturnType<typeof useStorage>) =>
+      sync.record('gacha_result', fixture('result-legend-10.json'), TIME)
+
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('captures by default, and stays off after an account that turned it off', async () => {
+      await expect(draw(useStorage({}))).resolves.toBe(true)
+
+      const stored = {}
+      const sync = useStorage(stored)
+      await rememberSparkCapture({ access_token: 'a', sparkCapture: false })
+      await expect(draw(sync)).resolves.toBe(false)
+
+      await rememberSparkCapture({ access_token: 'b' })
+      await expect(draw(sync)).resolves.toBe(true)
     })
   })
 
