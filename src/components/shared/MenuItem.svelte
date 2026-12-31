@@ -75,6 +75,11 @@
     }
   }
 
+  // Its icon, at the right edge, says it opens a web page
+  :global(.menu-item.opens-page) {
+    justify-content: space-between;
+  }
+
   :global(.menu-item.destructive) {
     color: var(--color-error);
   }

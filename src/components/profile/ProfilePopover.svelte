@@ -4,6 +4,7 @@
   import { app } from '../../lib/state/app.svelte.js'
   import { getImageUrl, getSiteBaseUrl } from '../../lib/constants.js'
   import { isStoreBuild, STORE_URL } from '../../lib/store.js'
+  import Icon from '../shared/Icon.svelte'
   import MenuItem from '../shared/MenuItem.svelte'
   import LanguageToggle from '../shared/LanguageToggle.svelte'
   import ThemeToggle from '../shared/ThemeToggle.svelte'
@@ -127,8 +128,9 @@
     </MenuItem>
 
     {#if !isStoreBuild()}
-      <MenuItem onclick={handleOpenStore}>
+      <MenuItem class="opens-page" onclick={handleOpenStore}>
         {m.profile_open_store()}
+        <Icon name="arrow-up-right" size={12} />
       </MenuItem>
     {/if}
 
