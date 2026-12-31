@@ -12,6 +12,7 @@ import {
   getApiUrl,
   RAID_GROUPS_CACHE_TTL_MS
 } from '../constants.js'
+import { isStoreBuild } from '../store.js'
 import {
   authenticatedPost,
   getAuthToken,
@@ -29,7 +30,13 @@ let collectionIdsCache: CollectionIds | null = null
 let collectionIdsCacheTime = 0
 const COLLECTION_IDS_TTL_MS = 5 * 60 * 1000
 
+/**
+ * Whether a newer version is out, or null when it can't tell. The store's
+ * copy never asks: Chrome updates it, and a release can still be in the
+ * store's review when GitHub has it.
+ */
 export async function checkExtensionVersion(): Promise<CheckVersionResponse | null> {
+  if (isStoreBuild()) return null
   try {
     const apiUrl = await getApiUrl('/version')
     const response = await apiFetch(apiUrl)
