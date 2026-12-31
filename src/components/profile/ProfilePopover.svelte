@@ -3,6 +3,7 @@
   import * as m from '../../paraglide/messages.js'
   import { app } from '../../lib/state/app.svelte.js'
   import { getImageUrl, getSiteBaseUrl } from '../../lib/constants.js'
+  import { isStoreBuild, STORE_URL } from '../../lib/store.js'
   import MenuItem from '../shared/MenuItem.svelte'
   import LanguageToggle from '../shared/LanguageToggle.svelte'
   import ThemeToggle from '../shared/ThemeToggle.svelte'
@@ -67,6 +68,11 @@
     app.showingDisclaimer = true
   }
 
+  function handleOpenStore() {
+    app.profilePopoverOpen = false
+    window.open(STORE_URL, '_blank')
+  }
+
   function handlePopOut() {
     app.profilePopoverOpen = false
     popOutWindow()
@@ -119,6 +125,12 @@
     <MenuItem onclick={handleShowDisclaimer}>
       {m.profile_show_disclaimer()}
     </MenuItem>
+
+    {#if !isStoreBuild()}
+      <MenuItem onclick={handleOpenStore}>
+        {m.profile_open_store()}
+      </MenuItem>
+    {/if}
 
     {#if !isPopupWindow}
       <MenuItem onclick={handlePopOut}>
