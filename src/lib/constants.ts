@@ -5,6 +5,7 @@
 
 import * as m from '../paraglide/messages.js'
 import { safeGet } from './storage.js'
+import { isStoreBuild } from './store.js'
 
 // ==========================================
 // API CONFIGURATION
@@ -104,6 +105,7 @@ export function apiFetch(
 ): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('X-Extension-Version', chrome.runtime.getManifest().version)
+  headers.set('X-Extension-Install', isStoreBuild() ? 'store' : 'manual')
   return fetch(input, { ...init, headers })
 }
 
