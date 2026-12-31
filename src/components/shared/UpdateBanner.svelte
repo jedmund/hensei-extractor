@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as m from '../../paraglide/messages.js'
+  import { STORE_URL } from '../../lib/store.js'
   import Button from './Button.svelte'
 
   interface Props {
@@ -9,8 +10,6 @@
   let { latestVersion }: Props = $props()
 
   const currentVersion = chrome.runtime.getManifest().version
-  const storeUrl =
-    'https://chromewebstore.google.com/detail/hensei-extractor/iecilflpanikaopfihgpoacpefjfafam'
 </script>
 
 {#if latestVersion}
@@ -19,7 +18,7 @@
       <span>{m.update_available({ version: latestVersion })}</span>
       <span class="update-banner-subtitle">{m.update_current()} {currentVersion}</span>
     </div>
-    <Button variant="element-ghost" element="water" size="small" class="update-link" onclick={() => window.open(storeUrl, '_blank')}>
+    <Button variant="element-ghost" element="water" size="small" class="update-link" onclick={() => window.open(STORE_URL, '_blank')}>
       {m.update_link()}
     </Button>
   </div>

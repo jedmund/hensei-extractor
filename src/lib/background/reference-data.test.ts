@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '../constants.js'
 import { authenticatedPost, getAuthToken } from './api-client.js'
 import {
+  checkExtensionVersion,
   compareVersions,
   createPlaylist,
   fetchUserPlaylists,
@@ -36,6 +37,41 @@ describe('user paths', () => {
       'https://api.test/v1/users/a%2Fb%3Fc%23d%20e/playlists?per_page=100',
       'https://api.test/v1/users/a%2Fb%3Fc%23d%20e/collection/game_ids'
     ])
+  })
+})
+
+describe('checkExtensionVersion', () => {
+  const latest = (version: string) =>
+    vi
+      .mocked(apiFetch)
+      .mockResolvedValue(
+        new Response(JSON.stringify({ extension: { version } }))
+      )
+
+  beforeEach(() => {
+    vi.stubGlobal('chrome', {
+      runtime: { getManifest: () => ({ version: '61' }) }
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('tells a copy installed by hand that it is behind', async () => {
+    latest('62')
+    await expect(checkExtensionVersion()).resolves.toEqual({
+      isOutdated: true,
+      current: '61',
+      latest: '62'
+    })
+  })
+
+  it('never asks from the store copy', async () => {
+    vi.stubEnv('WXT_STORE_BUILD', 'true')
+    latest('62')
+    await expect(checkExtensionVersion()).resolves.toBeNull()
+    expect(apiFetch).not.toHaveBeenCalled()
   })
 })
 
