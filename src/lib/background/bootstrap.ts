@@ -1,5 +1,6 @@
 import { initDebugger } from '../debugger.js'
 import { createDefaultCaptureHandler, sparkSync } from './capture.js'
+import { rememberSparkCapture } from './spark-sync.js'
 import { removeLegacyDetailCache } from './database-queue.js'
 import { createDefaultMessageListener } from './message-router.js'
 import { createDefaultWindowManager } from './window-manager.js'
@@ -25,7 +26,10 @@ export function initializeBackground(): void {
   // when the player signs in
   void sparkSync.flush()
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.gbAuth?.newValue) void sparkSync.flush()
+    if (area !== 'local' || !changes.gbAuth) return
+    const { oldValue, newValue } = changes.gbAuth
+    if (newValue) void sparkSync.flush()
+    else if (oldValue) void rememberSparkCapture(oldValue)
   })
 
   removeLegacyDetailCache().catch((error: unknown) => {

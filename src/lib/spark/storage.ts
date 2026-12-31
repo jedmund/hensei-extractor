@@ -8,6 +8,8 @@
 export const SPARK_OUTBOX_KEY = 'sparkOutbox'
 /** The spark the API last returned, for the side panel */
 export const SPARK_CURRENT_KEY = 'sparkCurrent'
+/** Whether to capture while signed out: the setting of the last account */
+export const SPARK_CAPTURE_SIGNED_OUT_KEY = 'sparkCaptureSignedOut'
 
 export interface SparkCurrent {
   /** The granblue.team account the spark belongs to */
