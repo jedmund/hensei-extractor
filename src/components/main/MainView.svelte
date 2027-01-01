@@ -18,6 +18,8 @@
   import CrewPanel from './CrewPanel.svelte'
   import ProfilePopover from '../profile/ProfilePopover.svelte'
   import UpdateBanner from '../shared/UpdateBanner.svelte'
+  import StoreNotice from '../shared/StoreNotice.svelte'
+  import { isStoreBuild } from '../../lib/store.js'
   import Hint from '../shared/Hint.svelte'
   import DetailView from '../detail/DetailView.svelte'
   import Tooltip from '../shared/Tooltip.svelte'
@@ -26,7 +28,15 @@
   import RaidPicker from '../pickers/RaidPicker.svelte'
   import PlaylistPicker from '../pickers/PlaylistPicker.svelte'
 
+  const STORE_NOTICE_DISMISSED_KEY = 'storeNoticeDismissed'
+
   let latestVersion = $state<string | null>(null)
+  let showStoreNotice = $state(false)
+
+  function dismissStoreNotice() {
+    showStoreNotice = false
+    chrome.storage.local.set({ [STORE_NOTICE_DISMISSED_KEY]: true })
+  }
 
   const partyCount = $derived(
     Object.keys(app.cachedStatus).filter(
@@ -150,6 +160,10 @@
     const versionResponse = await checkExtensionVersion()
     if (versionResponse?.isOutdated && versionResponse.latest) {
       latestVersion = versionResponse.latest
+    } else if (!isStoreBuild()) {
+      // The update alert links to the store too, so only one shows
+      const stored = await chrome.storage.local.get(STORE_NOTICE_DISMISSED_KEY)
+      showStoreNotice = !stored[STORE_NOTICE_DISMISSED_KEY]
     }
 
     // Refresh user info
@@ -234,7 +248,10 @@
 
   <div class="main-content">
     <UpdateBanner {latestVersion} />
-    <Hint hints={currentHints} hasUpdateBanner={!!latestVersion && !app.detailViewActive} />
+    {#if showStoreNotice}
+      <StoreNotice onDismiss={dismissStoreNotice} />
+    {/if}
+    <Hint hints={currentHints} hasUpdateBanner={(!!latestVersion || showStoreNotice) && !app.detailViewActive} />
 
     <div class="tab-content">
       <PartyPanel />

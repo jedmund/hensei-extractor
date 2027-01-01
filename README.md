@@ -69,7 +69,7 @@ There's no setting yet for pointing it at a local API. Until there is, you have 
 `pnpm zip` builds the extension and zips it in `.output/`. Two variables (see `.env.example`) change the build:
 
 - `WXT_BUILD_NUMBER` sets the manifest version. Without it, the version is `0`.
-- `WXT_STORE_BUILD=true` leaves the manifest key out, which the Chrome Web Store requires. The store then assigns its own extension ID.
+- `WXT_STORE_BUILD=true` leaves the manifest key out, which the Chrome Web Store requires. The store then assigns its own extension ID. It also turns off the update alert and the links to the store, since Chrome updates store installs.
 
 Every build talks to the granblue.team API (see above), so a copy for your own servers also needs `ENVIRONMENTS` and `host_permissions` changed.
 

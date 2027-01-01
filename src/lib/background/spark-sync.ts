@@ -22,6 +22,7 @@ import {
   type SparkPointsReading
 } from '../spark/parse.js'
 import {
+  SPARK_CAPTURE_SIGNED_OUT_KEY,
   SPARK_CURRENT_KEY,
   SPARK_OUTBOX_KEY,
   type SparkCurrent
@@ -54,7 +55,8 @@ export type SparkOutgoing = (
   heldAt?: number
   /**
    * The granblue.team account signed in when it was captured. It's only
-   * sent as that account: after a switch to another, it's dropped.
+   * sent as that account: after a switch to another, it's dropped. Captured
+   * signed out, it has none and goes to the next account that signs in.
    */
   userId?: string
 }
@@ -89,6 +91,7 @@ export interface SparkSyncDependencies {
 
 export function createSparkSync(deps: SparkSyncDependencies) {
   let flushing: Promise<void> | null = null
+  let updating: Promise<void> = Promise.resolve()
   const now = deps.now ?? Date.now
 
   const held = (entry: SparkOutgoing) =>
@@ -111,20 +114,33 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     await deps.set({ [LAST_POINTS_KEY]: Object.fromEntries(entries) })
   }
 
-  async function enqueue(entry: SparkOutgoing): Promise<void> {
-    const queued = [...(await outbox()), entry].slice(-MAX_OUTBOX)
-    await deps.set({ [SPARK_OUTBOX_KEY]: queued })
+  /**
+   * Changes the outbox, one change at a time: storage has no transactions,
+   * so a draw captured while another is sent could otherwise be overwritten
+   */
+  function updateOutbox(
+    change: (queued: SparkOutgoing[]) => SparkOutgoing[]
+  ): Promise<void> {
+    const update = updating.then(async () => {
+      const next = change(await outbox())
+      await deps.set({ [SPARK_OUTBOX_KEY]: next.slice(-MAX_OUTBOX) })
+    })
+    updating = update.catch(() => {})
+    return update
+  }
+
+  function enqueue(entry: SparkOutgoing): Promise<void> {
+    return updateOutbox((queued) => [...queued, entry])
   }
 
   /** Queues ahead of the first held draw, so it isn't kept waiting */
-  async function enqueueUnheld(entry: SparkOutgoing): Promise<void> {
-    const queued = await outbox()
-    const at = queued.findIndex(held)
-    const next =
-      at === -1
+  function enqueueUnheld(entry: SparkOutgoing): Promise<void> {
+    return updateOutbox((queued) => {
+      const at = queued.findIndex(held)
+      return at === -1
         ? [...queued, entry]
         : [...queued.slice(0, at), entry, ...queued.slice(at)]
-    await deps.set({ [SPARK_OUTBOX_KEY]: next.slice(-MAX_OUTBOX) })
+    })
   }
 
   function request(entry: SparkOutgoing): [string, unknown] {
@@ -160,7 +176,7 @@ export function createSparkSync(deps: SparkSyncDependencies) {
       const userId = await deps.userId()
       if (!userId) return
       if (entry.userId && entry.userId !== userId) {
-        await deps.set({ [SPARK_OUTBOX_KEY]: (await outbox()).slice(1) })
+        await updateOutbox((entries) => entries.slice(1))
         continue
       }
 
@@ -168,10 +184,8 @@ export function createSparkSync(deps: SparkSyncDependencies) {
       const result = await deps.post(endpoint, body)
       if (result.error && RETRYABLE.has(result.error)) return
 
-      // Sent, or rejected for good; either way it leaves the outbox. Read it
-      // again first: a capture may have been added meanwhile.
-      const rest = (await outbox()).slice(1)
-      await deps.set({ [SPARK_OUTBOX_KEY]: rest })
+      // Sent, or rejected for good; either way it leaves the outbox
+      await updateOutbox((entries) => entries.slice(1))
 
       const spark = result.error
         ? null
@@ -210,8 +224,8 @@ export function createSparkSync(deps: SparkSyncDependencies) {
     timestamp: number,
     tabId?: number
   ): Promise<boolean> {
+    if (!(await deps.enabled())) return false
     const userId = await deps.userId()
-    if (!userId || !(await deps.enabled())) return false
     const observedAt = new Date(timestamp).toISOString()
     if (dataType === 'gacha_result') {
       const draw = parseDrawResult(data)
@@ -257,16 +271,16 @@ export function createSparkSync(deps: SparkSyncDependencies) {
   }
 
   async function unhold(tabId: number): Promise<boolean> {
-    const queued = await outbox()
-    if (!queued.some((entry) => entry.heldTab === tabId)) return false
-    await deps.set({
-      [SPARK_OUTBOX_KEY]: queued.map((entry) => {
+    let found = false
+    await updateOutbox((queued) =>
+      queued.map((entry) => {
         if (entry.heldTab !== tabId) return entry
+        found = true
         const { heldTab: _tab, heldAt: _at, ...rest } = entry
         return rest
       })
-    })
-    return true
+    )
+    return found
   }
 
   /**
@@ -287,14 +301,16 @@ let settingCheckedAt = 0
 /**
  * The account's spark capture setting. Kept with the sign-in; read again from
  * the account now and then, so turning it on or off on the site reaches a
- * background that never opened the side panel. Signed out, nothing is kept.
+ * background that never opened the side panel. Signed out, it's the setting
+ * the last account had.
  */
 async function sparkCaptureEnabled(): Promise<boolean> {
-  const { gbAuth } = await chrome.storage.local.get('gbAuth')
+  const { gbAuth, [SPARK_CAPTURE_SIGNED_OUT_KEY]: signedOut } =
+    await chrome.storage.local.get(['gbAuth', SPARK_CAPTURE_SIGNED_OUT_KEY])
   const auth = gbAuth as
     | { access_token?: string; sparkCapture?: boolean }
     | undefined
-  if (!auth?.access_token) return false
+  if (!auth?.access_token) return signedOut !== false
   if (Date.now() - settingCheckedAt < SETTING_CHECK_MS) {
     return auth.sparkCapture !== false
   }
@@ -319,6 +335,17 @@ async function sparkCaptureEnabled(): Promise<boolean> {
   } catch {
     return auth.sparkCapture !== false
   }
+}
+
+/**
+ * Keeps the account's spark capture setting when it signs out, which clears
+ * the stored sign-in, so a player who turned it off isn't captured signed out
+ */
+export async function rememberSparkCapture(signedOut: unknown): Promise<void> {
+  const { sparkCapture } = signedOut as { sparkCapture?: boolean }
+  await chrome.storage.local.set({
+    [SPARK_CAPTURE_SIGNED_OUT_KEY]: sparkCapture !== false
+  })
 }
 
 export function createDefaultSparkSync(post: SparkSyncDependencies['post']) {

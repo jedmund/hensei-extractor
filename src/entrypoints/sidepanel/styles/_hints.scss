@@ -22,6 +22,11 @@
   bottom: spacing.$unit * 8;
 }
 
+// The store notice runs to three lines
+.store-notice ~ .hint-above-banner {
+  bottom: spacing.$unit * 11.5;
+}
+
 .hint-close {
   position: absolute;
   top: spacing.$unit;
